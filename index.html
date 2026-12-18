@@ -126,6 +126,76 @@ showView = function(v) {
 
 // Add matchplan to nav for athlete (already partially done)
 
+
+function renderCalendar() {
+  const grid = document.getElementById("cal-grid");
+  const list = document.getElementById("cal-day-list");
+  const title = document.getElementById("cal-day-title");
+  if (!grid) return;
+  const now = new Date();
+  const year = now.getFullYear(), month = now.getMonth();
+  const first = new Date(year, month, 1);
+  const start = first.getDay() || 7; // Mon=1
+  const days = new Date(year, month+1, 0).getDate();
+  const labels = ["Пн","Вт","Ср","Чт","Пт","Сб","Вс"];
+  let html = labels.map(l => `<div style="color:var(--muted);font-size:11px;padding:4px">${l}</div>`).join("");
+  for (let i=1;i<start;i++) html += `<div></div>`;
+  const events = state.calendar || [];
+  for (let d=1; d<=days; d++) {
+    const date = `${year}-${String(month+1).padStart(2,"0")}-${String(d).padStart(2,"0")}`;
+    const has = events.some(e => e.date === date);
+    html += `<div data-date="${date}" style="padding:8px 2px;border-radius:8px;cursor:pointer;background:${has?"var(--accent)":"var(--card-2)"};color:${has?"#0b0d12":"inherit"}">${d}</div>`;
+  }
+  grid.innerHTML = html;
+  let selected = null;
+  grid.querySelectorAll("[data-date]").forEach(cell => {
+    cell.onclick = () => {
+      selected = cell.dataset.date;
+      title.textContent = selected;
+      const dayEvents = events.filter(e => e.date === selected);
+      list.innerHTML = dayEvents.length ? dayEvents.map((e,i) => `<div class="row"><span>${e.type==="match"?"🎾":e.type==="rest"?"😴":"🏃"} ${e.note}</span><button class="btn ghost" style="width:auto;min-height:28px;padding:4px 8px" data-delc="${i}">✕</button></div>`).join("") : '<p class="muted">Пусто</p>';
+      list.querySelectorAll("[data-delc]").forEach(b => b.onclick = () => {
+        const idx = events.findIndex(e => e.date === selected);
+        if (idx >= 0) state.calendar.splice(idx,1);
+        persist(); renderCalendar();
+      });
+    };
+  });
+  document.getElementById("cal-add").onclick = () => {
+    if (!selected) { alert("Сначала выбери день"); return; }
+    const note = document.getElementById("cal-note").value.trim() || "Занятие";
+    const type = document.getElementById("cal-type").value;
+    state.calendar = state.calendar || [];
+    state.calendar.push({ date: selected, note, type });
+    persist();
+    document.getElementById("cal-note").value = "";
+    renderCalendar();
+  };
+}
+
+function renderRatingCharts() {
+  if (typeof Chart === "undefined") return;
+  const hist = state.ratingHistory || [];
+  const labels = hist.map(h => h.date.slice(5));
+  const u14 = hist.map(h => h.u14);
+  const u16 = hist.map(h => h.u16);
+  const opts = { responsive:true, plugins:{legend:{display:false}}, scales:{ y:{ reverse:true, grid:{color:"#2a3142"} }, x:{grid:{display:false}} } };
+  upsertChart("ratingU14", "chart-rating-u14", {
+    type:"line", data:{ labels, datasets:[{ data:u14, borderColor:"#5ee0a0", tension:0.3, pointRadius:4 }] }, options:opts
+  });
+  upsertChart("ratingU16", "chart-rating-u16", {
+    type:"line", data:{ labels, datasets:[{ data:u16, borderColor:"#7aa2ff", tension:0.3, pointRadius:4 }] }, options:opts
+  });
+}
+
+// Extend showView hook
+const __orig = showView;
+showView = function(v) {
+  __orig(v);
+  if (v === "calendar") renderCalendar();
+  if (v === "rating") { renderRating(); renderRatingCharts(); }
+};
+
 </script>
   <style>
     :root {
@@ -435,17 +505,47 @@ showView = function(v) {
   </main>
 
   <main id="view-rating" class="hidden">
-    <h2>Рейтинг</h2>
-    <p class="muted">Обновляется раз в неделю. Источник: Tennis Europe.</p>
+    <h1>Рейтинг</h1>
+    <p class="muted">Обновляется раз в неделю. График — динамика места.</p>
     <div class="card">
-      <div class="card-title">Текущий рейтинг Антона</div>
+      <div class="card-title">Текущий</div>
       <div id="rating-box"></div>
-      <button id="edit-rating" class="btn ghost">Обновить вручную</button>
+      <button id="edit-rating" class="btn ghost">Обновить (раз в неделю)</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Динамика U14 (место)</div>
+      <canvas id="chart-rating-u14" height="180"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title">Динамика U16 (место)</div>
+      <canvas id="chart-rating-u16" height="180"></canvas>
     </div>
     <div class="card">
       <div class="card-title">Ссылки</div>
       <p><a href="https://www.tenniseurope.org/profile/default.aspx?id=2F43728F-851B-4BB1-AA2E-F8BE4D584FC4" target="_blank" style="color:var(--accent)">Tennis Europe профиль</a></p>
       <p><a href="https://tennis.by/" target="_blank" style="color:var(--accent)">tennis.by (БТФ)</a></p>
+    </div>
+  </main>
+
+  
+  <main id="view-calendar" class="hidden">
+    <h1>Календарь</h1>
+    <p class="muted" style="margin-bottom:12px">Тренировки и матчи по дням. Нажми день, чтобы добавить.</p>
+    <div class="card">
+      <div id="cal-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:13px"></div>
+    </div>
+    <div class="card">
+      <div class="card-title" id="cal-day-title">Выбери день</div>
+      <div id="cal-day-list"></div>
+      <div style="margin-top:12px">
+        <input id="cal-note" placeholder="Тренировка / матч / заметка" />
+        <select id="cal-type">
+          <option value="train">Тренировка</option>
+          <option value="match">Матч</option>
+          <option value="rest">Отдых</option>
+        </select>
+        <button id="cal-add" class="btn">Добавить на выбранный день</button>
+      </div>
     </div>
   </main>
 
@@ -465,19 +565,23 @@ let state = JSON.parse(localStorage.getItem(KEY) || "null") || {
     u14: {rank: 255, points: 195, best: 146},
     u16: {rank: 616, points: 195, best: 553},
     source: "Tennis Europe"
-  }
+  },
+  ratingHistory: [
+    {date:"2026-09-01", u14:320, u16:700},
+    {date:"2026-10-01", u14:290, u16:660},
+    {date:"2026-11-01", u14:270, u16:640},
+    {date:"2026-12-18", u14:255, u16:616}
+  ],
+  calendar: []
 };
 function persist() { localStorage.setItem(KEY, JSON.stringify(state)); }
 
 const NAV = {
   athlete: [
     { view: "athlete", label: "Сегодня" },
-    { view: "match", label: "Матч" },
-    { view: "plan", label: "План" },
-    { view: "goals", label: "Цели" },
-    { view: "analysis", label: "Анализ" },
+    { view: "calendar", label: "Календарь" },
     { view: "rating", label: "Рейтинг" },
-    { view: "progress", label: "Прогресс" }
+    { view: "match", label: "Матч" }
   ],
   parent: [
     { view: "parent", label: "Прогресс" },
