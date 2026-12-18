@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0d12" />
+  <title>RallyHub — Теннис</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --card: #151821;
+      --card-2: #1c202b;
+      --line: #2a3040;
+      --text: #f2f4f8;
+      --muted: #8b95a8;
+      --accent: #5ee0a0;
+      --warn: #f5c451;
+      --bad: #f07167;
+      --info: #7aa2ff;
+      --radius: 18px;
+      --safe: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; -webkit-font-smoothing: antialiased; }
+    .app { max-width: 480px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; }
+    header { padding: 16px 18px 8px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; background: rgba(11,13,18,.9); backdrop-filter: blur(12px); z-index: 10; }
+    .logo { font-weight: 800; font-size: 20px; letter-spacing: -0.03em; }
+    .logo span { color: var(--accent); }
+    .role-badge { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--card-2); border: 1px solid var(--line); }
+    main { flex: 1; padding: 8px 16px 110px; }
+    .hidden { display: none !important; }
+    h1 { font-size: 26px; font-weight: 800; margin: 8px 0 16px; letter-spacing: -0.03em; }
+    .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-bottom: 12px; animation: fadeUp 0.35s ease both; }
+    .card:nth-child(2) { animation-delay: 0.05s; }
+    .card:nth-child(3) { animation-delay: 0.1s; }
+    .card:nth-child(4) { animation-delay: 0.15s; }
+    @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+    main:not(.hidden) { animation: fadeIn 0.25s ease; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    .chip { background: #10131a; border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s, color 0.15s, transform 0.12s, border-color 0.15s; }
+    .chip:active { transform: scale(0.96); }
+    .chip.on { background: var(--accent); color: #0b0d12; border-color: var(--accent); transform: scale(1.04); }
+    .btn { min-height: 50px; border: none; border-radius: 14px; font-weight: 700; font-size: 16px; cursor: pointer; width: 100%; margin-top: 8px; transition: transform 0.12s, opacity 0.15s; }
+    .btn:active { transform: scale(0.98); }
+    .role-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 18px; cursor: pointer; transition: border-color 0.2s, transform 0.15s; }
+    .role-card:hover { border-color: var(--accent); transform: translateY(-2px); }
+    .role-card:active { transform: translateY(0); }
+    #pr-winbar { transition: width 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+    .stat-num { transition: color 0.3s; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+    .card-title { font-weight: 700; font-size: 15px; margin-bottom: 10px; }
+    .muted { color: var(--muted); font-size: 13.5px; line-height: 1.45; }
+    .btn.primary { background: var(--accent); color: #0b0d12; }
+    .btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--text); }
+    input, textarea { width: 100%; background: #10131a; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; color: var(--text); font-size: 15px; margin-top: 6px; outline: none; }
+    textarea { min-height: 90px; resize: vertical; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+    .chip.on { background: var(--accent); color: #0b0d12; border-color: var(--accent); transform: scale(1.04); }
+    .row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+    .row:last-child { border: none; }
+    .stat { display: flex; gap: 12px; margin-bottom: 12px; }
+    .stat-box { flex: 1; background: var(--card-2); border-radius: 14px; padding: 12px; text-align: center; }
+    .stat-num { font-size: 22px; font-weight: 800; color: var(--accent); }
+    .mic { width: 72px; height: 72px; border-radius: 50%; background: var(--accent); color: #0b0d12; border: none; font-size: 28px; margin: 12px auto; display: block; cursor: pointer; }
+    .mic.listening { animation: pulse 1.2s infinite; }
+    @keyframes pulse { 50% { transform: scale(1.08); box-shadow: 0 0 0 12px rgba(94,224,160,.25); } }
+    nav { position: fixed; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 480px; background: rgba(15,18,25,.95); border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; padding: 6px 4px calc(6px + var(--safe)); z-index: 20; }
+    nav button { flex: 1 1 20%; background: none; border: none; color: var(--muted); font-size: 11px; font-weight: 600; padding: 6px 2px; cursor: pointer; }
+    nav button.active { color: var(--accent); }
+    .role-select { display: flex; flex-direction: column; gap: 12px; margin-top: 24px; }
+    .role-card h3 { font-size: 18px; margin-bottom: 4px; }
+    .feedback { background: #1a2230; border-left: 3px solid var(--info); padding: 10px 12px; border-radius: 10px; margin-top: 8px; font-size: 14px; }
+    .drill-item { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+    .drill-item:last-child { border: none; }
+  </style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="logo">Rally<span>Hub</span></div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <div class="role-badge" id="role-badge">Выбери роль</div>
+      <button id="switch-role" class="btn ghost" style="width:auto;min-height:34px;padding:6px 12px;font-size:13px;margin:0;display:none;position:relative;z-index:30">Сменить</button>
+    </div>
+  </header>
+
+  <main id="view-roles">
+    <h1>Кто ты сегодня?</h1>
+    <p class="muted" style="margin-bottom:16px">Один журнал — три роли. Данные общие (демо). Добавлены все разделы из исходников.</p>
+    <div class="role-select">
+      <div class="role-card" data-role="athlete"><h3>🎾 Спортсмен</h3><p class="muted">Голосовой разбор, тренировки, упражнения, прогресс</p></div>
+      <div class="role-card" data-role="parent"><h3>👨‍👩‍👦 Родитель</h3><p class="muted">Прогресс, ошибки, планы, комментарии тренера</p></div>
+      <div class="role-card" data-role="trainer"><h3>📋 Тренер</h3><p class="muted">Разборы, обратная связь, назначение планов и упражнений</p></div>
+    </div>
+    <button id="reset-data" class="btn ghost" style="margin-top:24px">Сбросить данные</button>
+  </main>
+
+  <main id="view-athlete" class="hidden">
+    <h1>Сегодня</h1>
+    <div class="stat">
+      <div class="stat-box"><div class="stat-num" id="a-matches">0</div><div class="muted">матчей</div></div>
+      <div class="stat-box"><div class="stat-num" id="a-wins">0</div><div class="muted">побед</div></div>
+      <div class="stat-box"><div class="stat-num" id="a-errors">0</div><div class="muted">ошибок</div></div>
+    </div>
+    <div class="card"><div class="card-title">Быстрые действия</div>
+      <button class="btn primary" onclick="goto('match')">🎤 Разбор матча</button>
+      <button class="btn ghost" onclick="goto('training')">🏃 Запись тренировки</button>
+    </div>
+    <div class="card"><div class="card-title">Ближайшие тренировки</div><div id="a-plans"></div></div>
+    <div class="card"><div class="card-title">Последние матчи</div><div id="a-recent"></div></div>
+  </main>
+
+  <main id="view-match" class="hidden">
+    <h1>Разбор матча</h1>
+    <div class="card">
+      <div class="card-title">Голосом</div>
+      <p class="muted">Нажми микрофон. Понимает теннисные термины из каталога.</p>
+      <button class="mic" id="mic">🎤</button>
+      <div class="muted" id="mic-status" style="text-align:center">Нажми микрофон</div>
+      <textarea id="transcript" placeholder="Текст появится здесь…"></textarea>
+    </div>
+    <div class="card">
+      <div class="card-title">Соперник и счёт</div>
+      <input id="opponent" placeholder="Соперник" />
+      <input id="score" placeholder="Счёт, напр. 6:4 6:3" />
+      <div class="chips" id="result-chips">
+        <span class="chip" data-result="W">Победа</span>
+        <span class="chip" data-result="L">Поражение</span>
+      </div>
+    </div>
+    <div class="card"><div class="card-title">Ошибки (из каталога)</div><div class="chips" id="error-chips"></div></div>
+    <div class="card">
+      <div class="card-title">Подача (биомеханика)</div>
+      <div class="muted">Толчок ногами</div>
+      <div class="chips" id="serve-legs"><span class="chip" data-legs="yes">Толкнул</span><span class="chip" data-legs="no">Не толкнул</span></div>
+      <div class="muted">Ракетка</div>
+      <div class="chips" id="serve-racket"><span class="chip" data-racket="back">За спиной</span><span class="chip" data-racket="early">Сразу вперёд</span></div>
+      <div class="muted">Дискомфорт</div>
+      <div class="chips" id="serve-pain"><span class="chip" data-pain="none">Нет</span><span class="chip" data-pain="shoulder">Плечо</span><span class="chip" data-pain="back">Спина</span></div>
+    </div>
+    <button class="btn primary" id="save-match">Сохранить разбор</button>
+  </main>
+
+  <main id="view-training" class="hidden">
+    <h1>Запись тренировки</h1>
+    <div class="card">
+      <div class="card-title">Тип / тема</div>
+      <input id="tr-title" placeholder="Напр. подача, кроссы, ОФП" />
+      <input type="date" id="tr-date" />
+      <textarea id="tr-notes" placeholder="Что делали, как прошло…"></textarea>
+    </div>
+    <div class="card"><div class="card-title">Упражнения из каталога</div>
+      <div id="tr-drills-select" class="chips"></div>
+    </div>
+    <button class="btn primary" id="save-training">Сохранить тренировку</button>
+    <div class="card" style="margin-top:12px"><div class="card-title">Последние тренировки</div><div id="tr-list"></div></div>
+  </main>
+
+  <main id="view-drills" class="hidden">
+    <h1>Упражнения</h1>
+    <div class="card">
+      <input id="drill-search" placeholder="Поиск по названию или цели…" />
+      <div id="drills-list" style="margin-top:12px"></div>
+    </div>
+  </main>
+
+  <main id="view-plan" class="hidden">
+    <h1>План</h1>
+    <div class="card">
+      <div class="card-title">Новая тренировка</div>
+      <input type="date" id="plan-date" />
+      <input id="plan-title" placeholder="Тема: подача + кроссы" />
+      <button class="btn primary" id="add-plan">Добавить в план</button>
+    </div>
+    <div class="card"><div class="card-title">Запланировано</div><div id="plan-list"></div></div>
+  </main>
+
+  <main id="view-progress" class="hidden">
+    <h1>Прогресс</h1>
+    <div class="stat">
+      <div class="stat-box"><div class="stat-num" id="pr-matches">0</div><div class="muted">матчей</div></div>
+      <div class="stat-box"><div class="stat-num" id="pr-wins">0</div><div class="muted">побед</div></div>
+      <div class="stat-box"><div class="stat-num" id="pr-train">0</div><div class="muted">тренировок</div></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Процент побед</div>
+      <div id="pr-winrate" style="height:24px;background:#1c202b;border-radius:12px;overflow:hidden;position:relative">
+        <div id="pr-winbar" style="height:100%;background:var(--accent);width:0%;transition:width .4s"></div>
+        <span id="pr-winlabel" style="position:absolute;left:10px;top:2px;font-size:13px;font-weight:700;color:#0b0d12">0%</span>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Ошибки по времени</div>
+      <canvas id="chart-errors-time" height="140"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title">Топ ошибок</div>
+      <canvas id="chart-errors-bar" height="180"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title">Последние матчи</div>
+      <div id="pr-timeline" style="display:flex;gap:4px;flex-wrap:wrap"></div>
+    </div>
+  </main>
+
+  <main id="view-parent" class="hidden">
+    <h1>Прогресс сына</h1>
+    <div class="stat">
+      <div class="stat-box"><div class="stat-num" id="p-matches">0</div><div class="muted">матчей</div></div>
+      <div class="stat-box"><div class="stat-num" id="p-wins">0</div><div class="muted">побед</div></div>
+      <div class="stat-box"><div class="stat-num" id="p-errors">0</div><div class="muted">ошибок</div></div>
+    </div>
+    <div class="card"><div class="card-title">Частые ошибки</div><div id="p-errors-list"></div></div>
+    <div class="card"><div class="card-title">Последние матчи</div><div id="p-matches-list"></div></div>
+    <div class="card"><div class="card-title">Комментарии тренера</div><div id="p-feedback"></div></div>
+    <div class="card"><div class="card-title">Планы тренировок</div><div id="p-plans"></div></div>
+  </main>
+
+  <main id="view-trainer" class="hidden">
+    <h1>Тренерская</h1>
+    <div class="card"><div class="card-title">Спортсмены</div>
+      <div class="row"><div><b>Алексей</b><div class="muted">юниор, правая рука</div></div><span class="muted">активен</span></div>
+    </div>
+    <div class="card"><div class="card-title">Последние разборы</div><div id="t-matches"></div></div>
+    <div class="card">
+      <div class="card-title">Дать обратную связь</div>
+      <textarea id="feedback-text" placeholder="Комментарий по технике, тактике, настрою…"></textarea>
+      <button class="btn primary" id="send-feedback">Отправить</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Назначить тренировку</div>
+      <input type="date" id="t-plan-date" />
+      <input id="t-plan-title" placeholder="Тема: подача + кроссы" />
+      <button class="btn primary" id="add-t-plan">Добавить в план</button>
+    </div>
+  </main>
+
+  <main id="view-stats" class="hidden">
+    <h1>Статистика</h1>
+    <div class="card">
+      <div class="card-title">Ошибки</div>
+      <canvas id="chart-stats-errors" height="180"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title">Результативность</div>
+      <canvas id="chart-stats-results" height="160"></canvas>
+    </div>
+    <div class="card">
+      <div class="card-title">Подача</div>
+      <div id="stats-serve"></div>
+    </div>
+    <div class="card">
+      <div class="card-title">Тренировки</div>
+      <div id="stats-train"></div>
+    </div>
+  </main>
+
+  <nav id="nav" class="hidden"></nav>
+</div>
+
+<script>
+const KEY = "rallyhub-v2";
+const DRILLS = [{"id":"drill_center_aim","title":"Удар в площадки","goal":"Развести удары по ширине корта","duration_min":10,"how":"Тренер стоит у сетки и диктует зону: «вправо», «влево», «центр». Игрок бьёт с заданной зоны. Тренер отмечает: попал / промах."},{"id":"drill_wide_aim","title":"Два воротца","goal":"Контроль ширины удара","duration_min":8,"how":"Два конуса по ширине на задней линии; попадание между конусами = очко. Ширина «пятна» — 80 см."},{"id":"drill_t_shape_aim","title":"Т-образная подача","goal":"Научиться подавать в площадку (T), а не в центр","duration_min":12,"how":"Тренер отмечает на земле зону T у сетки. Подача должна попасть в T или в угол площадки — по очереди, 6 подач в T, 6 в угол."},{"id":"drill_target_deep","title":"Точка у линии","goal":"Добивать до зоны-приза","duration_min":10,"how":"Задняя линия отмечена зоной-призом в 1 м. Удар, не дошедший до зоны, — «в аут» в этой игре."},{"id":"drill_recovery_shuffle","title":"Возврат в базу","goal":"Восстановление после удара","duration_min":12,"how":"Игра на 3 удара: после каждого удара игрок возвращается в базу, тренер отмечает — вернулся (✓) или нет."},{"id":"drill_baseline_discipline","title":"Линия базы","goal":"Держаться за линией","duration_min":8,"how":"Конус на базовой линии. Вышел вперёд — проиграл очко. Отсчёт: сколько раз вышел."},{"id":"drill_approach_and_cover","title":"Подход и прикрытие","goal":"Научиться подходить к сетке и прикрывать линию","duration_min":12,"how":"Тренер даёт короткий мяч — игрок подходит к сетке. Затем тренер бьёт в открытую линию — игрок обязан прикрыть её шагом назад."}];
+const ERRORS = [{"id":"serve_direction_bias","title":"Бьёт всё в центр"},{"id":"serve_target_error","title":"Подача в центр — двойная ошибка"},{"id":"fh_net","title":"Форхенд в сетку"},{"id":"bh_out","title":"Бэкхенд в аут"},{"id":"serve_double","title":"Двойная"},{"id":"volley_weak","title":"Слабый волей"},{"id":"return_short","title":"Короткая приёмка"},{"id":"center","title":"В центр"},{"id":"no_change_direction","title":"Не меняет направление"},{"id":"late_recovery","title":"Поздно возвращается в базу"}];
+
+let state = JSON.parse(localStorage.getItem(KEY) || "null") || {
+  role: null, matches: [], plans: [], feedback: [], trainings: [], serve: {legs:null, racket:null, pain:null}
+};
+function persist() { localStorage.setItem(KEY, JSON.stringify(state)); }
+
+const NAV = {
+  athlete: [
+    { view: "athlete", label: "Сегодня" },
+    { view: "match", label: "Матч" },
+    { view: "training", label: "Тренировка" },
+    { view: "drills", label: "Упр." },
+    { view: "plan", label: "План" },
+    { view: "progress", label: "Прогресс" },
+    { view: "stats", label: "Стат" }
+  ],
+  parent: [
+    { view: "parent", label: "Прогресс" },
+    { view: "progress", label: "Графики" },
+    { view: "stats", label: "Стат" },
+    { view: "plan", label: "Планы" }
+  ],
+  trainer: [
+    { view: "trainer", label: "Обзор" },
+    { view: "match", label: "Разборы" },
+    { view: "drills", label: "Упр." },
+    { view: "plan", label: "Планы" },
+    { view: "stats", label: "Стат" }
+  ]
+};
+
+function renderNav(role) {
+  const nav = document.getElementById("nav");
+  const items = NAV[role] || NAV.athlete;
+  nav.innerHTML = items.map(i => `<button data-view="${i.view}">${i.label}</button>`).join("");
+  nav.querySelectorAll("button").forEach(b => b.onclick = () => showView(b.dataset.view));
+}
+
+function setRole(role) {
+  state.role = role;
+  persist();
+  document.getElementById("view-roles").classList.add("hidden");
+  document.getElementById("nav").classList.remove("hidden");
+  document.getElementById("role-badge").textContent = role === "athlete" ? "Спортсмен" : role === "parent" ? "Родитель" : "Тренер";
+  document.getElementById("switch-role").style.display = "block";
+  renderNav(role);
+  showView(role === "athlete" ? "athlete" : role);
+  render();
+}
+document.getElementById("switch-role").onclick = () => {
+  document.querySelectorAll("main").forEach(m => m.classList.add("hidden"));
+  document.getElementById("view-roles").classList.remove("hidden");
+  document.getElementById("nav").classList.add("hidden");
+  document.getElementById("switch-role").style.display = "none";
+  document.getElementById("role-badge").textContent = "Выбери роль";
+};
+function showView(id) {
+  if (!id) return;
+  document.querySelectorAll("main").forEach(m => m.classList.add("hidden"));
+  const el = document.getElementById("view-" + id);
+  if (el) {
+    el.classList.remove("hidden");
+  } else {
+    console.warn("View not found:", id);
+    document.getElementById("view-athlete")?.classList.remove("hidden");
+  }
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.view === id));
+  if (typeof render === "function") render();
+}
+function goto(v) { showView(v); }
+
+// Role cards
+document.addEventListener("click", (e) => {
+  const card = e.target.closest(".role-card");
+  if (card && card.dataset.role) {
+    setRole(card.dataset.role);
+    return;
+  }
+  const navBtn = e.target.closest("nav button");
+  if (navBtn && navBtn.dataset.view) {
+    showView(navBtn.dataset.view);
+    return;
+  }
+});
+
+document.getElementById("switch-role").onclick = () => {
+  document.querySelectorAll("main").forEach(m => m.classList.add("hidden"));
+  document.getElementById("view-roles").classList.remove("hidden");
+  document.getElementById("nav").classList.add("hidden");
+  document.getElementById("switch-role").style.display = "none";
+  document.getElementById("role-badge").textContent = "Выбери роль";
+};
+
+document.getElementById("reset-data").onclick = () => {
+  if (confirm("Сбросить все данные?")) {
+    localStorage.removeItem(KEY);
+    location.reload();
+  }
+};
+
+function bindChips(container, attr, store) {
+  container.querySelectorAll(".chip").forEach(ch => {
+    ch.onclick = () => {
+      container.querySelectorAll(".chip").forEach(x => x.classList.remove("on"));
+      ch.classList.add("on");
+      store[attr] = ch.dataset[attr];
+    };
+  });
+}
+bindChips(document.getElementById("result-chips"), "result", {});
+bindChips(document.getElementById("serve-legs"), "legs", state.serve);
+bindChips(document.getElementById("serve-racket"), "racket", state.serve);
+bindChips(document.getElementById("serve-pain"), "pain", state.serve);
+
+const errBox = document.getElementById("error-chips");
+ERRORS.forEach(e => {
+  const s = document.createElement("span");
+  s.className = "chip";
+  s.textContent = e.title;
+  s.dataset.err = e.id;
+  s.onclick = () => s.classList.toggle("on");
+  errBox.appendChild(s);
+});
+
+const trDrills = document.getElementById("tr-drills-select");
+DRILLS.forEach(d => {
+  const s = document.createElement("span");
+  s.className = "chip";
+  s.textContent = d.title;
+  s.dataset.drill = d.id;
+  s.onclick = () => s.classList.toggle("on");
+  trDrills.appendChild(s);
+});
+
+let recognition;
+if ("webkitSpeechRecognition" in window || "SpeechRecognition" in window) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR();
+  recognition.lang = "ru-RU";
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.onresult = (e) => {
+    let t = "";
+    for (let i = e.resultIndex; i < e.results.length; i++) t += e.results[i][0].transcript;
+    document.getElementById("transcript").value = t;
+    autoFill(t);
+  };
+  recognition.onend = () => document.getElementById("mic").classList.remove("listening");
+}
+document.getElementById("mic").onclick = () => {
+  if (!recognition) return alert("Голос поддерживается только в Chrome/Edge/Safari");
+  document.getElementById("mic").classList.add("listening");
+  document.getElementById("mic-status").textContent = "Слушаю…";
+  recognition.start();
+};
+function autoFill(text) {
+  const lower = text.toLowerCase();
+  ERRORS.forEach(e => {
+    if (lower.includes(e.title.toLowerCase().split(" ")[0]) || lower.includes(e.id)) {
+      document.querySelector(`[data-err="${e.id}"]`)?.classList.add("on");
+    }
+  });
+  if (lower.includes("побед")) document.querySelector('[data-result="W"]')?.classList.add("on");
+  if (lower.includes("проигр")) document.querySelector('[data-result="L"]')?.classList.add("on");
+}
+
+document.getElementById("save-match").onclick = () => {
+  const selected = [...document.querySelectorAll("#error-chips .chip.on")].map(c => c.dataset.err);
+  const result = document.querySelector("#result-chips .chip.on")?.dataset.result || null;
+  state.matches.unshift({
+    id: Date.now(),
+    opponent: document.getElementById("opponent").value || "Соперник",
+    score: document.getElementById("score").value,
+    result,
+    errors: selected,
+    transcript: document.getElementById("transcript").value,
+    serve: {...state.serve},
+    date: new Date().toLocaleDateString("ru")
+  });
+  persist();
+  alert("Разбор сохранён");
+  showView(state.role === "athlete" ? "athlete" : state.role);
+};
+
+document.getElementById("save-training").onclick = () => {
+  const title = document.getElementById("tr-title").value.trim();
+  const date = document.getElementById("tr-date").value;
+  const notes = document.getElementById("tr-notes").value;
+  const drills = [...document.querySelectorAll("#tr-drills-select .chip.on")].map(c => c.dataset.drill);
+  if (!title) return alert("Укажи тему");
+  state.trainings.unshift({id: Date.now(), title, date, notes, drills});
+  persist();
+  document.getElementById("tr-title").value = "";
+  document.getElementById("tr-notes").value = "";
+  render();
+  alert("Тренировка сохранена");
+};
+
+document.getElementById("add-plan").onclick = () => {
+  const title = document.getElementById("plan-title").value.trim();
+  const date = document.getElementById("plan-date").value;
+  if (!title) return;
+  state.plans.unshift({id: Date.now(), title, date});
+  persist();
+  document.getElementById("plan-title").value = "";
+  render();
+};
+document.getElementById("add-t-plan").onclick = () => {
+  const title = document.getElementById("t-plan-title").value.trim();
+  const date = document.getElementById("t-plan-date").value;
+  if (!title) return;
+  state.plans.unshift({id: Date.now(), title, date, from: "trainer"});
+  persist();
+  document.getElementById("t-plan-title").value = "";
+  render();
+};
+document.getElementById("send-feedback").onclick = () => {
+  const text = document.getElementById("feedback-text").value.trim();
+  if (!text) return;
+  state.feedback.unshift({text, date: new Date().toLocaleDateString("ru")});
+  persist();
+  document.getElementById("feedback-text").value = "";
+  render();
+};
+
+document.getElementById("drill-search").oninput = () => renderDrills();
+
+function renderDrills() {
+  const q = (document.getElementById("drill-search").value || "").toLowerCase();
+  const list = DRILLS.filter(d => !q || d.title.toLowerCase().includes(q) || (d.goal||"").toLowerCase().includes(q));
+  document.getElementById("drills-list").innerHTML = list.map(d => `
+    <div class="drill-item">
+      <b>${d.title}</b> <span class="muted">· ${d.duration_min || ""} мин</span>
+      <div class="muted">${d.goal || ""}</div>
+      <div style="margin-top:4px;font-size:14px">${d.how || ""}</div>
+    </div>
+  `).join("") || "<p class='muted'>Ничего не найдено</p>";
+}
+
+function render() {
+  const matches = state.matches || [];
+  const wins = matches.filter(m => m.result === "W").length;
+  const errCount = matches.reduce((s, m) => s + (m.errors?.length || 0), 0);
+  const trainings = state.trainings || [];
+  const serveStats = matches.filter(m => m.serve).length;
+
+  document.getElementById("a-matches").textContent = matches.length;
+  document.getElementById("a-wins").textContent = wins;
+  document.getElementById("a-errors").textContent = errCount;
+  document.getElementById("a-recent").innerHTML = matches.slice(0,3).map(m => `
+    <div class="row"><div><b>${m.opponent}</b><div class="muted">${m.score || ""} · ${m.date}</div></div><span>${m.result === "W" ? "✅" : m.result === "L" ? "❌" : ""}</span></div>
+  `).join("") || "<p class='muted'>Пока нет матчей</p>";
+  document.getElementById("a-plans").innerHTML = (state.plans||[]).slice(0,3).map(p => `
+    <div class="row"><div>${p.title}<div class="muted">${p.date || ""}</div></div></div>
+  `).join("") || "<p class='muted'>Нет планов</p>";
+
+  document.getElementById("p-matches").textContent = matches.length;
+  document.getElementById("p-wins").textContent = wins;
+  document.getElementById("p-errors").textContent = errCount;
+  const errFreq = {};
+  matches.forEach(m => (m.errors || []).forEach(e => errFreq[e] = (errFreq[e] || 0) + 1));
+  document.getElementById("p-errors-list").innerHTML = Object.entries(errFreq).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([id,c]) => {
+    const t = ERRORS.find(e => e.id === id)?.title || id;
+    return `<div class="row"><span>${t}</span><b>${c}</b></div>`;
+  }).join("") || "<p class='muted'>Пока нет данных</p>";
+  document.getElementById("p-matches-list").innerHTML = matches.slice(0,4).map(m => `
+    <div class="row"><div><b>${m.opponent}</b><div class="muted">${m.score} · ${m.date}</div></div><span>${m.result === "W" ? "✅" : "❌"}</span></div>
+  `).join("") || "<p class='muted'>Нет матчей</p>";
+  document.getElementById("p-feedback").innerHTML = (state.feedback||[]).slice(0,3).map(f => `<div class="feedback">${f.text}<div class="muted">${f.date}</div></div>`).join("") || "<p class='muted'>Пока нет комментариев</p>";
+  document.getElementById("p-plans").innerHTML = (state.plans||[]).slice(0,4).map(p => `<div class="row">${p.title} <span class="muted">${p.date}</span></div>`).join("") || "<p class='muted'>Нет планов</p>";
+
+  document.getElementById("t-matches").innerHTML = matches.slice(0,4).map(m => `
+    <div class="row"><div><b>${m.opponent}</b><div class="muted">${m.score} · ошибки: ${(m.errors||[]).length}</div></div></div>
+  `).join("") || "<p class='muted'>Нет разборов</p>";
+
+  document.getElementById("stats-serve").innerHTML = `<div class="row">Записей по подаче <b>${serveStats}</b></div>`;
+  document.getElementById("stats-train").innerHTML = `<div class="row">Тренировок <b>${trainings.length}</b></div>
+    <div class="row">С упражнениями <b>${trainings.filter(t => (t.drills||[]).length).length}</b></div>`;
+
+  document.getElementById("pr-matches").textContent = matches.length;
+  document.getElementById("pr-wins").textContent = wins;
+  document.getElementById("pr-train").textContent = trainings.length;
+
+  const winRate = matches.length ? Math.round(wins / matches.length * 100) : 0;
+  const winbar = document.getElementById("pr-winbar");
+  const winlabel = document.getElementById("pr-winlabel");
+  if (winbar) {
+    winbar.style.width = winRate + "%";
+    winlabel.textContent = winRate + "%";
+    winlabel.style.color = winRate > 40 ? "#0b0d12" : "var(--text)";
+  }
+
+  // Chart.js — create once, update after
+  if (typeof Chart !== "undefined") {
+    const recent = matches.slice(0, 10).reverse();
+    const errLabels = recent.map(m => m.date || "—");
+    const errData = recent.map(m => (m.errors || []).length);
+    const topErr = Object.entries(errFreq).sort((a,b)=>b[1]-a[1]).slice(0,6);
+    const topLabels = topErr.map(([id]) => ERRORS.find(e=>e.id===id)?.title || id);
+    const topData = topErr.map(([,c]) => c);
+    const losses = matches.filter(m => m.result === "L").length;
+
+    function upsertChart(key, canvasId, config) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      if (!window._charts) window._charts = {};
+      let chart = window._charts[key];
+      if (!chart) {
+        window._charts[key] = new Chart(canvas, config);
+      } else {
+        chart.data.labels = config.data.labels;
+        chart.data.datasets[0].data = config.data.datasets[0].data;
+        chart.update("none"); // без анимации при обновлении
+      }
+    }
+
+    upsertChart("time", "chart-errors-time", {
+      type: "bar",
+      data: { labels: errLabels, datasets: [{ label: "Ошибки", data: errData, backgroundColor: "#f07167", borderRadius: 4 }] },
+      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, animation: { duration: 700, easing: "easeOutQuart" }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } }, x: { ticks: { maxRotation: 0, font: { size: 10 } } } } }
+    });
+
+    if (topErr.length) {
+      upsertChart("bar", "chart-errors-bar", {
+        type: "bar",
+        data: { labels: topLabels, datasets: [{ data: topData, backgroundColor: "#f07167", borderRadius: 4 }] },
+        options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, animation: { duration: 800 }, scales: { x: { beginAtZero: true } } }
+      });
+      upsertChart("statsErr", "chart-stats-errors", {
+        type: "bar",
+        data: { labels: topLabels, datasets: [{ data: topData, backgroundColor: "#f07167", borderRadius: 4 }] },
+        options: { indexAxis: "y", responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, animation: { duration: 800 } }
+      });
+    }
+
+    if (matches.length) {
+      upsertChart("results", "chart-stats-results", {
+        type: "doughnut",
+        data: { labels: ["Победы", "Поражения"], datasets: [{ data: [wins, losses], backgroundColor: ["#5ee0a0", "#f07167"], borderWidth: 0 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: "bottom" } }, animation: { duration: 900, easing: "easeOutQuart" } }
+      });
+    }
+  }
+
+  const timeline = document.getElementById("pr-timeline");
+  if (timeline) {
+    timeline.innerHTML = matches.slice(0,12).reverse().map(m => {
+      const color = m.result === "W" ? "var(--accent)" : m.result === "L" ? "var(--bad)" : "var(--muted)";
+      return `<div title="${m.opponent} ${m.score||''}" style="width:22px;height:22px;border-radius:6px;background:${color}"></div>`;
+    }).join("") || "<p class='muted'>Нет матчей</p>";
+  }
+
+  document.getElementById("plan-list").innerHTML = (state.plans||[]).map(p => `
+    <div class="row"><div>${p.title}<div class="muted">${p.date || ""}</div></div></div>
+  `).join("") || "<p class='muted'>Пока пусто</p>";
+  document.getElementById("tr-list").innerHTML = trainings.slice(0,5).map(t => `
+    <div class="row"><div><b>${t.title}</b><div class="muted">${t.date || ""} · ${(t.drills||[]).length} упр.</div></div></div>
+  `).join("") || "<p class='muted'>Нет записей</p>";
+
+  renderDrills();
+}
+
+if (state.role) setRole(state.role);
+else document.getElementById("view-roles").classList.remove("hidden");
+render();
+</script>
+</body>
+</html>
