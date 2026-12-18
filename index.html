@@ -29,28 +29,31 @@ function renderAnalysis() {
   if (!el) return;
   const list = state.analyses || [];
   el.innerHTML = list.length ? list.map((a,i) => `<div class="card"><div class="card-title">${a.opp||"Матч"} · ${a.score||""}</div>
-    <p><b>Техника:</b> ${a.tech||"—"}</p>
-    <p><b>Тактика:</b> ${a.tact||"—"}</p>
-    <p><b>Физика:</b> ${a.phys||"—"}</p>
-    <p><b>Ментал:</b> ${a.ment||"—"}</p>
-    <p><b>Дальше:</b> ${a.next||"—"}</p>
+    <p><b>Техника:</b> ${(a.tech||[]).join(", ")||"—"}</p>
+    <p><b>Тактика:</b> ${(a.tact||[]).join(", ")||"—"}</p>
+    <p><b>Физика:</b> ${(a.phys||[]).join(", ")||"—"}</p>
+    <p><b>Ментал:</b> ${(a.ment||[]).join(", ")||"—"}</p>
+    <p><b>Дальше:</b> ${(a.next||[]).join(", ")||"—"}</p>
     <button class="btn ghost" data-dela="${i}">Удалить</button></div>`).join("") : '<p class="muted">Разборов нет</p>';
   el.querySelectorAll("[data-dela]").forEach(b => b.onclick = () => { state.analyses.splice(+b.dataset.dela,1); persist(); renderAnalysis(); });
 }
+function selectedChips(id) {
+  return [...document.querySelectorAll("#"+id+" .chip.on")].map(b => b.dataset.v || b.textContent.trim());
+}
+document.querySelectorAll(".chip").forEach(c => c.onclick = () => c.classList.toggle("on"));
 document.getElementById("add-analysis")?.addEventListener("click", () => {
   state.analyses = state.analyses || [];
   state.analyses.unshift({
-    opp: document.getElementById("an-opp").value.trim(),
-    score: document.getElementById("an-score").value.trim(),
-    tech: document.getElementById("an-tech").value.trim(),
-    tact: document.getElementById("an-tact").value.trim(),
-    phys: document.getElementById("an-phys").value.trim(),
-    ment: document.getElementById("an-ment").value.trim(),
-    next: document.getElementById("an-next").value.trim(),
+    result: selectedChips("an-result")[0] || "",
+    tech: selectedChips("an-tech"),
+    tact: selectedChips("an-tact"),
+    phys: selectedChips("an-phys"),
+    ment: selectedChips("an-ment"),
+    next: selectedChips("an-next"),
     created: new Date().toISOString()
   });
   persist();
-  ["an-opp","an-score","an-tech","an-tact","an-phys","an-ment","an-next"].forEach(id => document.getElementById(id).value = "");
+  document.querySelectorAll("#view-analysis .chip.on").forEach(c => c.classList.remove("on"));
   renderAnalysis();
 });
 
@@ -72,19 +75,16 @@ function renderMatchPlans() {
 document.getElementById("add-mp")?.addEventListener("click", () => {
   state.matchplans = state.matchplans || [];
   state.matchplans.unshift({
-    opp: document.getElementById("mp-opp").value.trim(),
-    surface: document.getElementById("mp-surface").value.trim(),
-    strength: document.getElementById("mp-strength").value.trim(),
-    oppweak: document.getElementById("mp-oppweak").value.trim(),
-    serve: document.getElementById("mp-serve").value.trim(),
-    return: document.getElementById("mp-return").value.trim(),
-    rally: document.getElementById("mp-rally").value.trim(),
-    pressure: document.getElementById("mp-pressure").value.trim(),
-    adjust: document.getElementById("mp-adjust").value.trim(),
+    surface: selectedChips("mp-surface")[0] || "",
+    strength: selectedChips("mp-strength"),
+    oppweak: selectedChips("mp-oppweak"),
+    serve: selectedChips("mp-serve"),
+    rally: selectedChips("mp-rally"),
+    pressure: selectedChips("mp-pressure"),
     created: new Date().toISOString()
   });
   persist();
-  ["mp-opp","mp-surface","mp-strength","mp-oppweak","mp-serve","mp-return","mp-rally","mp-pressure","mp-adjust"].forEach(id => { const e = document.getElementById(id); if(e) e.value=""; });
+  document.querySelectorAll("#view-matchplan .chip.on").forEach(c => c.classList.remove("on"));
   renderMatchPlans();
 });
 
@@ -452,54 +452,127 @@ showView = function(v) {
 
   
   <main id="view-goals" class="hidden">
-    <h2>Цели сезона</h2>
-    <p class="muted">По модели академий: мезоцикл 4–6 недель, одна главная цель + 2 поддерживающие.</p>
+    <h1>Цели</h1>
     <div class="card">
-      <div class="card-title">Новая цель</div>
-      <input id="goal-title" placeholder="Напр. Поднять U14 до 200" />
-      <select id="goal-horizon">
-        <option value="4w">4 недели</option>
-        <option value="6w">6 недель</option>
-        <option value="season">Сезон</option>
-      </select>
-      <textarea id="goal-detail" placeholder="Как измеряем успех? Какие паттерны / очки / %?"></textarea>
-      <button id="add-goal" class="btn">Добавить цель</button>
+      <div class="card-title">Горизонт</div>
+      <div class="chips" id="goal-horizon">
+        <button class="chip" data-v="4w">4 недели</button>
+        <button class="chip" data-v="6w">6 недель</button>
+        <button class="chip" data-v="season">Сезон</button>
+      </div>
+      <div class="card-title" style="margin-top:12px">Цель</div>
+      <div class="chips" id="goal-type">
+        <button class="chip" data-v="rank">Поднять рейтинг</button>
+        <button class="chip" data-v="serve">Подача</button>
+        <button class="chip" data-v="fh">Форхенд</button>
+        <button class="chip" data-v="bh">Бэкхенд</button>
+        <button class="chip" data-v="movement">Движение</button>
+        <button class="chip" data-v="mental">Ментал</button>
+      </div>
+      <button id="add-goal" class="btn" style="margin-top:16px">Добавить цель</button>
     </div>
     <div id="goals-list"></div>
   </main>
 
   <main id="view-analysis" class="hidden">
-    <h2>Разбор матча</h2>
-    <p class="muted">Структура академий: 4 столпа (Техника / Тактика / Физика / Ментал) + что сработало / что меняем.</p>
+    <h1>Разбор матча</h1>
+    <p class="muted" style="margin-bottom:12px">Выбирай табами. Текста минимум.</p>
     <div class="card">
-      <div class="card-title">Новый разбор</div>
-      <input id="an-opp" placeholder="Соперник / турнир" />
-      <input id="an-score" placeholder="Счёт" />
-      <textarea id="an-tech" placeholder="Техника: что держалось / ломалось"></textarea>
-      <textarea id="an-tact" placeholder="Тактика: паттерны, serve+1, высота, кросс"></textarea>
-      <textarea id="an-phys" placeholder="Физика: движение, восстановление"></textarea>
-      <textarea id="an-ment" placeholder="Ментал: давление, рутина между очками"></textarea>
-      <textarea id="an-next" placeholder="Что берём в следующий план"></textarea>
-      <button id="add-analysis" class="btn">Сохранить разбор</button>
+      <div class="card-title">Результат</div>
+      <div class="chips" id="an-result">
+        <button class="chip" data-v="win">Победа</button>
+        <button class="chip" data-v="loss">Поражение</button>
+      </div>
+      <div class="card-title" style="margin-top:12px">Техника</div>
+      <div class="chips" id="an-tech">
+        <button class="chip" data-v="fh_ok">FH держался</button>
+        <button class="chip" data-v="bh_ok">BH держался</button>
+        <button class="chip" data-v="serve_ok">Подача ок</button>
+        <button class="chip" data-v="fh_bad">FH ломался</button>
+        <button class="chip" data-v="bh_bad">BH ломался</button>
+        <button class="chip" data-v="serve_bad">Подача сыпалась</button>
+      </div>
+      <div class="card-title" style="margin-top:12px">Тактика</div>
+      <div class="chips" id="an-tact">
+        <button class="chip" data-v="cross">Кросс работал</button>
+        <button class="chip" data-v="plus1">Serve+1</button>
+        <button class="chip" data-v="height">Высота</button>
+        <button class="chip" data-v="change">Менял направление</button>
+        <button class="chip" data-v="no_plan">План не держал</button>
+      </div>
+      <div class="card-title" style="margin-top:12px">Физика</div>
+      <div class="chips" id="an-phys">
+        <button class="chip" data-v="legs_ok">Ноги свежие</button>
+        <button class="chip" data-v="legs_tired">Ноги устали</button>
+        <button class="chip" data-v="recovery_ok">Восстановление ок</button>
+        <button class="chip" data-v="recovery_late">Поздно в базу</button>
+      </div>
+      <div class="card-title" style="margin-top:12px">Ментал</div>
+      <div class="chips" id="an-ment">
+        <button class="chip" data-v="calm">Спокойный</button>
+        <button class="chip" data-v="pressure">Давил</button>
+        <button class="chip" data-v="lost_focus">Терял фокус</button>
+        <button class="chip" data-v="routine">Рутина работала</button>
+      </div>
+      <div class="card-title" style="margin-top:12px">Берём дальше</div>
+      <div class="chips" id="an-next">
+        <button class="chip" data-v="more_cross">Больше кросса</button>
+        <button class="chip" data-v="serve_targets">Цели подачи</button>
+        <button class="chip" data-v="first_ball">Первый мяч</button>
+        <button class="chip" data-v="recovery">Возврат в базу</button>
+      </div>
+      <button id="add-analysis" class="btn" style="margin-top:16px">Сохранить разбор</button>
     </div>
     <div id="analysis-list"></div>
   </main>
 
   <main id="view-matchplan" class="hidden">
-    <h2>План на игру</h2>
-    <p class="muted">Как в академиях: 3–5 конкретных инструкций + триггер корректировки.</p>
+    <h1>План на игру</h1>
+    <p class="muted" style="margin-bottom:12px">3–5 пунктов. Только выбор.</p>
     <div class="card">
-      <div class="card-title">Новый план на матч</div>
-      <input id="mp-opp" placeholder="Соперник" />
-      <input id="mp-surface" placeholder="Покрытие (грунт / хард / трава)" />
-      <textarea id="mp-strength" placeholder="Мои сильные паттерны (на что опираюсь)"></textarea>
-      <textarea id="mp-oppweak" placeholder="Слабости соперника (что тестирую рано)"></textarea>
-      <textarea id="mp-serve" placeholder="Подача: куда на важных, безопасная вторая"></textarea>
-      <textarea id="mp-return" placeholder="Приёмка: куда стабильно, когда атакую"></textarea>
-      <textarea id="mp-rally" placeholder="Паттерн розыгрыша (напр. кросс FH → ждём короткий → меняем)"></textarea>
-      <textarea id="mp-pressure" placeholder="На 30–30 / брейк-поинте"></textarea>
-      <textarea id="mp-adjust" placeholder="Если план не работает — что меняю"></textarea>
-      <button id="add-mp" class="btn">Сохранить план</button>
+      <div class="card-title">Покрытие</div>
+      <div class="chips" id="mp-surface">
+        <button class="chip" data-v="clay">Грунт</button>
+        <button class="chip" data-v="hard">Хард</button>
+        <button class="chip" data-v="grass">Трава</button>
+      </div>
+      <div class="card-title" style="margin-top:12px">Опираюсь на</div>
+      <div class="chips" id="mp-strength">
+        <button class="chip" data-v="fh_cross">FH кросс</button>
+        <button class="chip" data-v="bh_cross">BH кросс</button>
+        <button class="chip" data-v="serve_wide">Подача wide</button>
+        <button class="chip" data-v="serve_t">Подача T</button>
+        <button class="chip" data-v="height">Высота</button>
+      </div>
+      <div class="card-title" style="margin-top:12px">Тестирую у соперника</div>
+      <div class="chips" id="mp-oppweak">
+        <button class="chip" data-v="bh">Бэкхенд</button>
+        <button class="chip" data-v="high">Высокие</button>
+        <button class="chip" data-v="movement">Движение</button>
+        <button class="chip" data-v="return">Приёмка</button>
+        <button class="chip" data-v="net">Сетка</button>
+      </div>
+      <div class="card-title" style="margin-top:12px">Подача на важных</div>
+      <div class="chips" id="mp-serve">
+        <button class="chip" data-v="wide">Wide</button>
+        <button class="chip" data-v="t">T</button>
+        <button class="chip" data-v="body">Body</button>
+        <button class="chip" data-v="safe">Безопасная 2-я</button>
+      </div>
+      <div class="card-title" style="margin-top:12px">Паттерн розыгрыша</div>
+      <div class="chips" id="mp-rally">
+        <button class="chip" data-v="cross_wait">Кросс → жду короткий</button>
+        <button class="chip" data-v="plus1">Serve+1</button>
+        <button class="chip" data-v="height_change">Высота → меняю</button>
+        <button class="chip" data-v="approach">Подход</button>
+      </div>
+      <div class="card-title" style="margin-top:12px">На давлении</div>
+      <div class="chips" id="mp-pressure">
+        <button class="chip" data-v="margin">Большая цель</button>
+        <button class="chip" data-v="cross">Только кросс</button>
+        <button class="chip" data-v="serve_safe">Безопасная подача</button>
+      </div>
+      <button id="add-mp" class="btn" style="margin-top:16px">Сохранить план</button>
     </div>
     <div id="mp-list"></div>
   </main>
