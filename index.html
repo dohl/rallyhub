@@ -5,7 +5,128 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0d12" />
   <title>RallyHub — Теннис</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js">
+function renderGoals() {
+  const el = document.getElementById("goals-list");
+  if (!el) return;
+  const list = state.goals || [];
+  el.innerHTML = list.length ? list.map((g,i) => `<div class="card"><div class="card-title">${g.title} · ${g.horizon}</div><p>${g.detail||""}</p><button class="btn ghost" data-delg="${i}">Удалить</button></div>`).join("") : '<p class="muted">Целей пока нет</p>';
+  el.querySelectorAll("[data-delg]").forEach(b => b.onclick = () => { state.goals.splice(+b.dataset.delg,1); persist(); renderGoals(); });
+}
+document.getElementById("add-goal")?.addEventListener("click", () => {
+  const title = document.getElementById("goal-title").value.trim();
+  if (!title) return;
+  state.goals = state.goals || [];
+  state.goals.unshift({ title, horizon: document.getElementById("goal-horizon").value, detail: document.getElementById("goal-detail").value.trim(), created: new Date().toISOString() });
+  persist();
+  document.getElementById("goal-title").value = "";
+  document.getElementById("goal-detail").value = "";
+  renderGoals();
+});
+
+function renderAnalysis() {
+  const el = document.getElementById("analysis-list");
+  if (!el) return;
+  const list = state.analyses || [];
+  el.innerHTML = list.length ? list.map((a,i) => `<div class="card"><div class="card-title">${a.opp||"Матч"} · ${a.score||""}</div>
+    <p><b>Техника:</b> ${a.tech||"—"}</p>
+    <p><b>Тактика:</b> ${a.tact||"—"}</p>
+    <p><b>Физика:</b> ${a.phys||"—"}</p>
+    <p><b>Ментал:</b> ${a.ment||"—"}</p>
+    <p><b>Дальше:</b> ${a.next||"—"}</p>
+    <button class="btn ghost" data-dela="${i}">Удалить</button></div>`).join("") : '<p class="muted">Разборов нет</p>';
+  el.querySelectorAll("[data-dela]").forEach(b => b.onclick = () => { state.analyses.splice(+b.dataset.dela,1); persist(); renderAnalysis(); });
+}
+document.getElementById("add-analysis")?.addEventListener("click", () => {
+  state.analyses = state.analyses || [];
+  state.analyses.unshift({
+    opp: document.getElementById("an-opp").value.trim(),
+    score: document.getElementById("an-score").value.trim(),
+    tech: document.getElementById("an-tech").value.trim(),
+    tact: document.getElementById("an-tact").value.trim(),
+    phys: document.getElementById("an-phys").value.trim(),
+    ment: document.getElementById("an-ment").value.trim(),
+    next: document.getElementById("an-next").value.trim(),
+    created: new Date().toISOString()
+  });
+  persist();
+  ["an-opp","an-score","an-tech","an-tact","an-phys","an-ment","an-next"].forEach(id => document.getElementById(id).value = "");
+  renderAnalysis();
+});
+
+function renderMatchPlans() {
+  const el = document.getElementById("mp-list");
+  if (!el) return;
+  const list = state.matchplans || [];
+  el.innerHTML = list.length ? list.map((m,i) => `<div class="card"><div class="card-title">${m.opp||"План"} · ${m.surface||""}</div>
+    <p><b>Сильные:</b> ${m.strength||"—"}</p>
+    <p><b>Слабости соперника:</b> ${m.oppweak||"—"}</p>
+    <p><b>Подача:</b> ${m.serve||"—"}</p>
+    <p><b>Приёмка:</b> ${m.return||"—"}</p>
+    <p><b>Розыгрыш:</b> ${m.rally||"—"}</p>
+    <p><b>Давление:</b> ${m.pressure||"—"}</p>
+    <p><b>Корректировка:</b> ${m.adjust||"—"}</p>
+    <button class="btn ghost" data-delm="${i}">Удалить</button></div>`).join("") : '<p class="muted">Планов на игру нет</p>';
+  el.querySelectorAll("[data-delm]").forEach(b => b.onclick = () => { state.matchplans.splice(+b.dataset.delm,1); persist(); renderMatchPlans(); });
+}
+document.getElementById("add-mp")?.addEventListener("click", () => {
+  state.matchplans = state.matchplans || [];
+  state.matchplans.unshift({
+    opp: document.getElementById("mp-opp").value.trim(),
+    surface: document.getElementById("mp-surface").value.trim(),
+    strength: document.getElementById("mp-strength").value.trim(),
+    oppweak: document.getElementById("mp-oppweak").value.trim(),
+    serve: document.getElementById("mp-serve").value.trim(),
+    return: document.getElementById("mp-return").value.trim(),
+    rally: document.getElementById("mp-rally").value.trim(),
+    pressure: document.getElementById("mp-pressure").value.trim(),
+    adjust: document.getElementById("mp-adjust").value.trim(),
+    created: new Date().toISOString()
+  });
+  persist();
+  ["mp-opp","mp-surface","mp-strength","mp-oppweak","mp-serve","mp-return","mp-rally","mp-pressure","mp-adjust"].forEach(id => { const e = document.getElementById(id); if(e) e.value=""; });
+  renderMatchPlans();
+});
+
+function renderRating() {
+  const el = document.getElementById("rating-box");
+  if (!el) return;
+  const r = state.rating || {};
+  el.innerHTML = `
+    <p><b>Обновлено:</b> ${r.lastUpdate||"—"}</p>
+    <p><b>U14:</b> место ${r.u14?.rank||"—"}, очки ${r.u14?.points||"—"} (лучший ${r.u14?.best||"—"})</p>
+    <p><b>U16:</b> место ${r.u16?.rank||"—"}, очки ${r.u16?.points||"—"} (лучший ${r.u16?.best||"—"})</p>
+    <p class="muted">Источник: ${r.source||"Tennis Europe"}</p>
+  `;
+}
+document.getElementById("edit-rating")?.addEventListener("click", () => {
+  const u14r = prompt("U14 место", state.rating?.u14?.rank || 255);
+  const u14p = prompt("U14 очки", state.rating?.u14?.points || 195);
+  const u16r = prompt("U16 место", state.rating?.u16?.rank || 616);
+  const u16p = prompt("U16 очки", state.rating?.u16?.points || 195);
+  if (u14r && u16r) {
+    state.rating = state.rating || {};
+    state.rating.u14 = { rank: +u14r, points: +u14p || 0, best: state.rating.u14?.best || 146 };
+    state.rating.u16 = { rank: +u16r, points: +u16p || 0, best: state.rating.u16?.best || 553 };
+    state.rating.lastUpdate = new Date().toISOString().slice(0,10);
+    persist();
+    renderRating();
+  }
+});
+
+// Hook into showView
+const _origShow = showView;
+showView = function(v) {
+  _origShow(v);
+  if (v === "goals") renderGoals();
+  if (v === "analysis") renderAnalysis();
+  if (v === "matchplan") renderMatchPlans();
+  if (v === "rating") renderRating();
+};
+
+// Add matchplan to nav for athlete (already partially done)
+
+</script>
   <style>
     :root {
       --bg: #0b0d12;
@@ -168,6 +289,7 @@
   </main>
 
   <main id="view-plan" class="hidden">
+    <p style="margin-bottom:12px"><button class="btn ghost" onclick="showView('matchplan')">→ План на конкретный матч</button></p>
     <h1>План</h1>
     <div class="card">
       <div class="card-title">Новая тренировка</div>
@@ -258,6 +380,75 @@
     </div>
   </main>
 
+  
+  <main id="view-goals" class="hidden">
+    <h2>Цели сезона</h2>
+    <p class="muted">По модели академий: мезоцикл 4–6 недель, одна главная цель + 2 поддерживающие.</p>
+    <div class="card">
+      <div class="card-title">Новая цель</div>
+      <input id="goal-title" placeholder="Напр. Поднять U14 до 200" />
+      <select id="goal-horizon">
+        <option value="4w">4 недели</option>
+        <option value="6w">6 недель</option>
+        <option value="season">Сезон</option>
+      </select>
+      <textarea id="goal-detail" placeholder="Как измеряем успех? Какие паттерны / очки / %?"></textarea>
+      <button id="add-goal" class="btn">Добавить цель</button>
+    </div>
+    <div id="goals-list"></div>
+  </main>
+
+  <main id="view-analysis" class="hidden">
+    <h2>Разбор матча</h2>
+    <p class="muted">Структура академий: 4 столпа (Техника / Тактика / Физика / Ментал) + что сработало / что меняем.</p>
+    <div class="card">
+      <div class="card-title">Новый разбор</div>
+      <input id="an-opp" placeholder="Соперник / турнир" />
+      <input id="an-score" placeholder="Счёт" />
+      <textarea id="an-tech" placeholder="Техника: что держалось / ломалось"></textarea>
+      <textarea id="an-tact" placeholder="Тактика: паттерны, serve+1, высота, кросс"></textarea>
+      <textarea id="an-phys" placeholder="Физика: движение, восстановление"></textarea>
+      <textarea id="an-ment" placeholder="Ментал: давление, рутина между очками"></textarea>
+      <textarea id="an-next" placeholder="Что берём в следующий план"></textarea>
+      <button id="add-analysis" class="btn">Сохранить разбор</button>
+    </div>
+    <div id="analysis-list"></div>
+  </main>
+
+  <main id="view-matchplan" class="hidden">
+    <h2>План на игру</h2>
+    <p class="muted">Как в академиях: 3–5 конкретных инструкций + триггер корректировки.</p>
+    <div class="card">
+      <div class="card-title">Новый план на матч</div>
+      <input id="mp-opp" placeholder="Соперник" />
+      <input id="mp-surface" placeholder="Покрытие (грунт / хард / трава)" />
+      <textarea id="mp-strength" placeholder="Мои сильные паттерны (на что опираюсь)"></textarea>
+      <textarea id="mp-oppweak" placeholder="Слабости соперника (что тестирую рано)"></textarea>
+      <textarea id="mp-serve" placeholder="Подача: куда на важных, безопасная вторая"></textarea>
+      <textarea id="mp-return" placeholder="Приёмка: куда стабильно, когда атакую"></textarea>
+      <textarea id="mp-rally" placeholder="Паттерн розыгрыша (напр. кросс FH → ждём короткий → меняем)"></textarea>
+      <textarea id="mp-pressure" placeholder="На 30–30 / брейк-поинте"></textarea>
+      <textarea id="mp-adjust" placeholder="Если план не работает — что меняю"></textarea>
+      <button id="add-mp" class="btn">Сохранить план</button>
+    </div>
+    <div id="mp-list"></div>
+  </main>
+
+  <main id="view-rating" class="hidden">
+    <h2>Рейтинг</h2>
+    <p class="muted">Обновляется раз в неделю. Источник: Tennis Europe.</p>
+    <div class="card">
+      <div class="card-title">Текущий рейтинг Антона</div>
+      <div id="rating-box"></div>
+      <button id="edit-rating" class="btn ghost">Обновить вручную</button>
+    </div>
+    <div class="card">
+      <div class="card-title">Ссылки</div>
+      <p><a href="https://www.tenniseurope.org/profile/default.aspx?id=2F43728F-851B-4BB1-AA2E-F8BE4D584FC4" target="_blank" style="color:var(--accent)">Tennis Europe профиль</a></p>
+      <p><a href="https://tennis.by/" target="_blank" style="color:var(--accent)">tennis.by (БТФ)</a></p>
+    </div>
+  </main>
+
   <nav id="nav" class="hidden"></nav>
 </div>
 
@@ -267,7 +458,14 @@ const DRILLS = [{"id":"drill_center_aim","title":"Удар в площадки",
 const ERRORS = [{"id":"serve_direction_bias","title":"Бьёт всё в центр"},{"id":"serve_target_error","title":"Подача в центр — двойная ошибка"},{"id":"fh_net","title":"Форхенд в сетку"},{"id":"bh_out","title":"Бэкхенд в аут"},{"id":"serve_double","title":"Двойная"},{"id":"volley_weak","title":"Слабый волей"},{"id":"return_short","title":"Короткая приёмка"},{"id":"center","title":"В центр"},{"id":"no_change_direction","title":"Не меняет направление"},{"id":"late_recovery","title":"Поздно возвращается в базу"}];
 
 let state = JSON.parse(localStorage.getItem(KEY) || "null") || {
-  role: null, matches: [], plans: [], feedback: [], trainings: [], serve: {legs:null, racket:null, pain:null}
+  role: null, matches: [], plans: [], feedback: [], trainings: [], serve: {legs:null, racket:null, pain:null},
+  goals: [], analyses: [], matchplans: [],
+  rating: {
+    lastUpdate: "2026-12-18",
+    u14: {rank: 255, points: 195, best: 146},
+    u16: {rank: 616, points: 195, best: 553},
+    source: "Tennis Europe"
+  }
 };
 function persist() { localStorage.setItem(KEY, JSON.stringify(state)); }
 
@@ -275,11 +473,11 @@ const NAV = {
   athlete: [
     { view: "athlete", label: "Сегодня" },
     { view: "match", label: "Матч" },
-    { view: "training", label: "Тренировка" },
-    { view: "drills", label: "Упр." },
     { view: "plan", label: "План" },
-    { view: "progress", label: "Прогресс" },
-    { view: "stats", label: "Стат" }
+    { view: "goals", label: "Цели" },
+    { view: "analysis", label: "Анализ" },
+    { view: "rating", label: "Рейтинг" },
+    { view: "progress", label: "Прогресс" }
   ],
   parent: [
     { view: "parent", label: "Прогресс" },
